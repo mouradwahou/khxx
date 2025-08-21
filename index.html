@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدرستي - تطبيق المتابعة الدراسية</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <style>
+        :root {
+            --primary: #6a11cb;
+            --secondary: #2575fc;
+            --accent: #ff6b6b;
+            --success: #1dd1a1;
+            --warning: #feca57;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gradient: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: var(--gradient);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.98);
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* نظام الإشعارات */
+        .notification-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 350px;
+        }
+        
+        .notification {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+            border-right: 4px solid var(--success);
+            transform: translateX(100%);
+            opacity: 0;
+            transition: all 0.4s ease;
+            display: flex;
+            align-items: flex-start;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        
+        .notification-icon {
+            font-size: 20px;
+            margin-left: 12px;
+            color: var(--success);
+            flex-shrink: 0;
+        }
+        
+        .notification-content {
+            flex: 1;
+        }
+        
+        .notification-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: var(--dark);
+        }
+        
+        .notification-message {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .notification-close {
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 5px;
+            flex-shrink: 0;
+        }
+        
+        .notification.assignment { border-right-color: #ff6b6b; }
+        .notification.assignment .notification-icon { color: #ff6b6b; }
+        
+        .notification.exercise { border-right-color: #feca57; }
+        .notification.exercise .notification-icon { color: #feca57; }
+        
+        .notification.student { border-right-color: #48dbfb; }
+        .notification.student .notification-icon { color: #48dbfb; }
+        
+        .notification.welcome { border-right-color: var(--primary); }
+        .notification.welcome .notification-icon { color: var(--primary); }
+        
+        header {
+            background: var(--gradient);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .welcome-message {
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            font-size: 14px;
+            opacity: 0.9;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        header h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        header p {
+            font-size: 16px;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .main-menu {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 30px;
+        }
+        
+        .menu-item {
+            background: var(--gradient);
+            color: white;
+            border-radius: 16px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .menu-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .menu-item:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        }
+        
+        .menu-item:hover::before {
+            opacity: 1;
+        }
+        
+        .menu-item i {
+            font-size: 48px;
+            margin-bottom: 20px;
+            display: block;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .menu-item h3 {
+            font-size: 22px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+        
+        .menu-item p {
+            font-size: 14px;
+            opacity: 0.9;
+            line-height: 1.5;
+        }
+        
+        .admin-btn {
+            display: block;
+            width: calc(100% - 60px);
+            margin: 20px 30px;
+            padding: 18px;
+            background: linear-gradient(45deg, var(--accent), #ff9f43);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.3);
+        }
+        
+        .admin-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
+        }
+        
+        .admin-btn i {
+            margin-left: 10px;
+        }
+        
+        .content-page {
+            display: none;
+            padding: 25px;
+            animation: fadeIn 0.4s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .page-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f1f3f4;
+        }
+        
+        .back-btn {
+            background: var(--gradient);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-left: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .back-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .page-title {
+            font-size: 26px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .assignments-list, .exercises-list, .students-list {
+            margin-bottom: 25px;
+        }
+        
+        .assignment-item, .exercise-item, .student-item {
+            background-color: white;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid var(--primary);
+            transition: all 0.3s ease;
+        }
+        
+        .assignment-item:hover, .exercise-item:hover, .student-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+        }
+        
+        .assignment-item h3, .exercise-item h3, .student-item h3 {
+            color: var(--primary);
+            margin-bottom: 12px;
+            font-size: 18px;
+        }
+        
+        .assignment-item p, .exercise-item p, .student-item p {
+            margin-bottom: 8px;
+            color: #555;
+            line-height: 1.5;
+        }
+        
+        .schedule {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+        
+        .schedule-day {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 14px;
+            padding: 18px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .schedule-day h3 {
+            margin-bottom: 15px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .schedule-item {
+            background-color: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .admin-login {
+            padding: 30px;
+            text-align: center;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        
+        .admin-login h2 {
+            color: var(--primary);
+            margin-bottom: 25px;
+            font-size: 24px;
+        }
+        
+        .password-input {
+            width: 100%;
+            padding: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        
+        .password-input:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+        }
+        
+        .login-btn {
+            background: var(--gradient);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 16px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(106, 17, 203, 0.3);
+        }
+        
+        .login-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(106, 17, 203, 0.4);
+        }
+        
+        .admin-panel {
+            padding: 25px;
+        }
+        
+        .admin-form {
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+        }
+        
+        .admin-form h3 {
+            color: var(--primary);
+            margin-bottom: 20px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .admin-form h3 i {
+            margin-left: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 18px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #444;
+        }
+        
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        .form-group input:focus, .form-group textarea:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+        }
+        
+        .add-btn {
+            background: var(--gradient);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(106, 17, 203, 0.3);
+        }
+        
+        .add-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(106, 17, 203, 0.4);
+        }
+        
+        .student-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+        
+        .no-data {
+            text-align: center;
+            color: #888;
+            padding: 40px;
+            font-size: 18px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: var(--primary);
+        }
+        
+        @media (max-width: 768px) {
+            .main-menu {
+                grid-template-columns: 1fr;
+            }
+            
+            .schedule {
+                grid-template-columns: 1fr;
+            }
+            
+            .student-form {
+                grid-template-columns: 1fr;
+            }
+            
+            .menu-item {
+                padding: 25px 15px;
+            }
+            
+            .menu-item i {
+                font-size: 40px;
+            }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .visible {
+            display: block;
+        }
+        
+        /* رسالة ترحيبية */
+        .welcome-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px;
+            text-align: center;
+            animation: slideIn 0.8s ease;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateY(-30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .welcome-banner h2 {
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        
+        .welcome-banner p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification-container" id="notificationContainer"></div>
+    
+    <div class="container">
+        <header>
+            <div class="welcome-message" id="welcomeMessage">
+                <i class="fas fa-star"></i> مرحباً بك!
+            </div>
+            <h1>مدرستي - تطبيق المتابعة الدراسية</h1>
+            <p>تابع فروضك، تمارينك، واستعمال الزمن بسهولة</p>
+        </header>
+        
+        <div class="welcome-banner">
+            <h2><i class="fas fa-graduation-cap"></i> أهلًا وسهلًا!</h2>
+            <p>نتمنى لك عامًا دراسيًا مليئًا بالنجاح والتفوق</p>
+        </div>
+        
+        <div id="mainPage" class="visible">
+            <div class="main-menu">
+                <div class="menu-item" onclick="showPage('assignmentsPage')">
+                    <i class="fas fa-clipboard-list"></i>
+                    <h3>الفروض</h3>
+                    <p>اطلع على مواعيد الفروض القادمة</p>
+                </div>
+                
+                <div class="menu-item" onclick="showPage('exercisesPage')">
+                    <i class="fas fa-pencil-alt"></i>
+                    <h3>التمارين</h3>
+                    <p>التمارين والأنشطة الدراسية</p>
+                </div>
+                
+                <div class="menu-item" onclick="showPage('schedulePage')">
+                    <i class="fas fa-calendar-alt"></i>
+                    <h3>استعمال الزمن</h3>
+                    <p>جدول الحصص الأسبوعي</p>
+                </div>
+                
+                <div class="menu-item" onclick="showPage('studentsPage')">
+                    <i class="fas fa-users"></i>
+                    <h3>التلاميذ</h3>
+                    <p>قائمة بأسماء التلاميذ ونسبهم</p>
+                </div>
+            </div>
+            
+            <button class="admin-btn" onclick="showPage('adminLoginPage')">
+                <i class="fas fa-lock"></i> الدخول للإدارة
+            </button>
+        </div>
+        
+        <!-- صفحات المحتوى (نفس الهيكل السابق) -->
+        <div id="assignmentsPage" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">الفروض الدراسية</h2>
+            </div>
+            
+            <div class="assignments-list" id="assignmentsList">
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> جاري تحميل الفروض...
+                </div>
+            </div>
+        </div>
+        
+        <div id="exercisesPage" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">التمارين الدراسية</h2>
+            </div>
+            
+            <div class="exercises-list" id="exercisesList">
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> جاري تحميل التمارين...
+                </div>
+            </div>
+        </div>
+        
+        <div id="schedulePage" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">استعمال الزمن</h2>
+            </div>
+            
+            <div class="schedule" id="scheduleContainer">
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> جاري تحميل الجدول...
+                </div>
+            </div>
+        </div>
+        
+        <div id="studentsPage" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">قائمة التلاميذ</h2>
+            </div>
+            
+            <div class="students-list" id="studentsList">
+                <div class="loading">
+                    <i class="fas fa-spinner fa-spin"></i> جاري تحميل قائمة التلاميذ...
+                </div>
+            </div>
+        </div>
+        
+        <div id="adminLoginPage" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">الدخول للإدارة</h2>
+            </div>
+            
+            <div class="admin-login">
+                <h2>أدخل كلمة المرور للوصول لوحة التحكم</h2>
+                <input type="password" class="password-input" id="adminPassword" placeholder="كلمة المرور">
+                <button class="login-btn" onclick="checkAdminPassword()">دخول</button>
+                <p id="passwordError" style="color: red; margin-top: 15px; display: none;">كلمة المرور غير صحيحة</p>
+            </div>
+        </div>
+        
+        <div id="adminPanel" class="content-page">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPage('mainPage')">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+                <h2 class="page-title">لوحة تحكم الإدارة</h2>
+            </div>
+            
+            <div class="admin-panel">
+                <div class="admin-form">
+                    <h3><i class="fas fa-clipboard-list"></i> إضافة فرض جديد</h3>
+                    <div class="form-group">
+                        <label>المادة</label>
+                        <input type="text" id="assignmentSubject" placeholder="اسم المادة">
+                    </div>
+                    <div class="form-group">
+                        <label>موعد التسليم</label>
+                        <input type="datetime-local" id="assignmentDueDate">
+                    </div>
+                    <div class="form-group">
+                        <label>التفاصيل</label>
+                        <textarea id="assignmentDetails" placeholder="تفاصيل الفرض"></textarea>
+                    </div>
+                    <button class="add-btn" onclick="addAssignment()">إضافة الفرض</button>
+                </div>
+                
+                <div class="admin-form">
+                    <h3><i class="fas fa-pencil-alt"></i> إضافة تمرين جديد</h3>
+                    <div class="form-group">
+                        <label>المادة</label>
+                        <input type="text" id="exerciseSubject" placeholder="اسم المادة">
+                    </div>
+                    <div class="form-group">
+                        <label>وصف التمرين</label>
+                        <textarea id="exerciseDescription" placeholder="وصف التمرين"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>صورة التمرين (رابط)</label>
+                        <input type="text" id="exerciseImage" placeholder="رابط الصورة">
+                    </div>
+                    <button class="add-btn" onclick="addExercise()">إضافة التمرين</button>
+                </div>
+                
+                <div class="admin-form">
+                    <h3><i class="fas fa-user-plus"></i> إضافة تلميذ جديد</h3>
+                    <div class="student-form">
+                        <div class="form-group">
+                            <label>الاسم</label>
+                            <input type="text" id="studentName" placeholder="الاسم الكامل">
+                        </div>
+                        <div class="form-group">
+                            <label>النسبة</label>
+                            <input type="number" id="studentPercentage" placeholder="النسبة المئوية" min="0" max="100">
+                        </div>
+                    </div>
+                    <button class="add-btn" onclick="addStudent()">إضافة التلميذ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // تكوين Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyDU0kZ3o6Q7k6G7Q6K6Q7k6G7Q6K6Q7k6G7Q",
+            authDomain: "school-app-12345.firebaseapp.com",
+            projectId: "school-app-12345",
+            storageBucket: "school-app-12345.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef123456"
+        };
+        
+        // تهيئة Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        
+        // بيانات التطبيق
+        let appData = {
+            assignments: [],
+            exercises: [],
+            students: [],
+            schedule: {
+                "السبت": [],
+                "الأحد": [],
+                "الإثنين": [],
+                "الثلاثاء": [],
+                "الأربعاء": []
+            }
+        };
+        
+        // إظهار إشعار
+        function showNotification(title, message, type = 'info') {
+            const notificationContainer = document.getElementById('notificationContainer');
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            
+            const icons = {
+                'info': 'fas fa-info-circle',
+                'success': 'fas fa-check-circle',
+                'warning': 'fas fa-exclamation-circle',
+                'error': 'fas fa-times-circle',
+                'assignment': 'fas fa-clipboard-list',
+                'exercise': 'fas fa-pencil-alt',
+                'student': 'fas fa-user-plus',
+                'welcome': 'fas fa-graduation-cap'
+            };
+            
+            notification.innerHTML = `
+                <button class="notification-close" onclick="this.parentElement.remove()">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="notification-icon">
+                    <i class="${icons[type]}"></i>
+                </div>
+                <div class="notification-content">
+                    <div class="notification-title">${title}</div>
+                    <div class="notification-message">${message}</div>
+                </div>
+            `;
+            
+            notificationContainer.appendChild(notification);
+            
+            // إظهار الإشعار بتحريكه
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 100);
+            
+            // إخفاء الإشعار تلقائيًا بعد 5 ثوان
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 400);
+            }, 5000);
+        }
+        
+        // إظهار رسالة ترحيبية عند فتح التطبيق
+        setTimeout(() => {
+            showNotification('مرحباً بك!', 'نتمنى لك عاماً دراسياً موفقاً', 'welcome');
+        }, 1000);
+        
+        // تحميل البيانات من Firebase
+        function loadData() {
+            // تحميل الفروض
+            db.collection("assignments").orderBy("dueDate", "asc").onSnapshot((snapshot) => {
+                appData.assignments = [];
+                snapshot.forEach((doc) => {
+                    appData.assignments.push(doc.data());
+                });
+                renderAssignments();
+            });
+            
+            // تحميل التمارين
+            db.collection("exercises").orderBy("createdAt", "desc").onSnapshot((snapshot) => {
+                appData.exercises = [];
+                snapshot.forEach((doc) => {
+                    appData.exercises.push(doc.data());
+                });
+                renderExercises();
+            });
+            
+            // تحميل التلاميذ
+            db.collection("students").orderBy("percentage", "desc").onSnapshot((snapshot) => {
+                appData.students = [];
+                snapshot.forEach((doc) => {
+                    appData.students.push(doc.data());
+                });
+                renderStudents();
+            });
+            
+            // تحميل الجدول
+            db.collection("schedule").doc("weekly").onSnapshot((doc) => {
+                if (doc.exists) {
+                    appData.schedule = doc.data();
+                    renderSchedule();
+                }
+            });
+        }
+        
+        // عرض جميع البيانات
+        function renderAllData() {
+            renderAssignments();
+            renderExercises();
+            renderSchedule();
+            renderStudents();
+        }
+        
+        // عرض الفروض
+        function renderAssignments() {
+            const assignmentsList = document.getElementById('assignmentsList');
+            assignmentsList.innerHTML = '';
+            
+            if (appData.assignments.length === 0) {
+                assignmentsList.innerHTML = '<p class="no-data">لا توجد فروض مضافة بعد</p>';
+                return;
+            }
+            
+            appData.assignments.forEach(assignment => {
+                const assignmentItem = document.createElement('div');
+                assignmentItem.className = 'assignment-item';
+                assignmentItem.innerHTML = `
+                    <h3>${assignment.subject}</h3>
+                    <p><strong>موعد التسليم:</strong> ${new Date(assignment.dueDate).toLocaleString('ar-SA')}</p>
+                    <p>${assignment.details}</p>
+                `;
+                assignmentsList.appendChild(assignmentItem);
+            });
+        }
+        
+        // عرض التمارين
+        function renderExercises() {
+            const exercisesList = document.getElementById('exercisesList');
+            exercisesList.innerHTML = '';
+            
+            if (appData.exercises.length === 0) {
+                exercisesList.innerHTML = '<p class="no-data">لا توجد تمارين مضافة بعد</p>';
+                return;
+            }
+            
+            appData.exercises.forEach(exercise => {
+                const exerciseItem = document.createElement('div');
+                exerciseItem.className = 'exercise-item';
+                exerciseItem.innerHTML = `
+                    <h3>${exercise.subject}</h3>
+                    <p>${exercise.description}</p>
+                    ${exercise.image ? `<img src="${exercise.image}" style="max-width: 100%; margin-top: 10px; border-radius: 8px;">` : ''}
+                `;
+                exercisesList.appendChild(exerciseItem);
+            });
+        }
+        
+        // عرض استعمال الزمن
+        function renderSchedule() {
+            const scheduleContainer = document.getElementById('scheduleContainer');
+            scheduleContainer.innerHTML = '';
+            
+            for (const day in appData.schedule) {
+                const dayElement = document.createElement('div');
+                dayElement.className = 'schedule-day';
+                dayElement.innerHTML = `<h3>${day}</h3>`;
+                
+                if (appData.schedule[day].length === 0) {
+                    dayElement.innerHTML += '<p>لا توجد حصص</p>';
+                } else {
+                    appData.schedule[day].forEach(item => {
+                        const scheduleItem = document.createElement('div');
+                        scheduleItem.className = 'schedule-item';
+                        scheduleItem.innerHTML = `
+                            <strong>${item.time}</strong><br>
+                            ${item.subject}
+                        `;
+                        dayElement.appendChild(scheduleItem);
+                    });
+                }
+                
+                scheduleContainer.appendChild(dayElement);
+            }
+        }
+        
+        // عرض التلاميذ
+        function renderStudents() {
+            const studentsList = document.getElementById('studentsList');
+            studentsList.innerHTML = '';
+            
+            if (appData.students.length === 0) {
+                studentsList.innerHTML = '<p class="no-data">لا توجد بيانات تلاميذ</p>';
+                return;
+            }
+            
+            appData.students.forEach(student => {
+                const studentItem = document.createElement('div');
+                studentItem.className = 'student-item';
+                studentItem.innerHTML = `
+                    <h3>${student.name}</h3>
+                    <p><strong>النسبة:</strong> ${student.percentage}%</p>
+                `;
+                studentsList.appendChild(studentItem);
+            });
+        }
+        
+        // إضافة فرض جديد
+        function addAssignment() {
+            const subject = document.getElementById('assignmentSubject').value;
+            const dueDate = document.getElementById('assignmentDueDate').value;
+            const details = document.getElementById('assignmentDetails').value;
+            
+            if (!subject || !dueDate) {
+                alert('يرجى ملء جميع الحقول المطلوبة');
+                return;
+            }
+            
+            const newAssignment = {
+                subject,
+                dueDate,
+                details,
+                createdAt: new Date().toISOString()
+            };
+            
+            db.collection("assignments").add(newAssignment)
+                .then(() => {
+                    showNotification('تم إضافة فرض جديد', `مادة: ${subject}`, 'assignment');
+                    
+                    // مسح الحقول
+                    document.getElementById('assignmentSubject').value = '';
+                    document.getElementById('assignmentDueDate').value = '';
+                    document.getElementById('assignmentDetails').value = '';
+                })
+                .catch((error) => {
+                    console.error("Error adding assignment: ", error);
+                    alert('حدث خطأ أثناء إضافة الفرض');
+                });
+        }
+        
+        // إضافة تمرين جديد
+        function addExercise() {
+            const subject = document.getElementById('exerciseSubject').value;
+            const description = document.getElementById('exerciseDescription').value;
+            const image = document.getElementById('exerciseImage').value;
+            
+            if (!subject || !description) {
+                alert('يرجى ملء جميع الحقول المطلوبة');
+                return;
+            }
+            
+            const newExercise = {
+                subject,
+                description,
+                image,
+                createdAt: new Date().toISOString()
+            };
+            
+            db.collection("exercises").add(newExercise)
+                .then(() => {
+                    showNotification('تم إضافة تمرين جديد', `مادة: ${subject}`, 'exercise');
+                    
+                    // مسح الحقول
+                    document.getElementById('exerciseSubject').value = '';
+                    document.getElementById('exerciseDescription').value = '';
+                    document.getElementById('exerciseImage').value = '';
+                })
+                .catch((error) => {
+                    console.error("Error adding exercise: ", error);
+                    alert('حدث خطأ أثناء إضافة التمرين');
+                });
+        }
+        
+        // إضافة تلميذ جديد
+        function addStudent() {
+            const name = document.getElementById('studentName').value;
+            const percentage = document.getElementById('studentPercentage').value;
+            
+            if (!name || !percentage) {
+                alert('يرجى ملء جميع الحقول المطلوبة');
+                return;
+            }
+            
+            const newStudent = {
+                name,
+                percentage: parseInt(percentage),
+                createdAt: new Date().toISOString()
+            };
+            
+            db.collection("students").add(newStudent)
+                .then(() => {
+                    showNotification('تم إضافة تلميذ جديد', `الاسم: ${name}`, 'student');
+                    
+                    // مسح الحقول
+                    document.getElementById('studentName').value = '';
+                    document.getElementById('studentPercentage').value = '';
+                })
+                .catch((error) => {
+                    console.error("Error adding student: ", error);
+                    alert('حدث خطأ أثناء إضافة التلميذ');
+                });
+        }
+        
+        // التحقق من كلمة مرور المدير
+        function checkAdminPassword() {
+            const password = document.getElementById('adminPassword').value;
+            const errorElement = document.getElementById('passwordError');
+            
+            if (password === '200908') {
+                showPage('adminPanel');
+                errorElement.style.display = 'none';
+                showNotification('تم الدخول للإدارة', 'مرحباً بك في لوحة التحكم', 'success');
+            } else {
+                errorElement.style.display = 'block';
+            }
+            
+            document.getElementById('adminPassword').value = '';
+        }
+        
+        // إظهار صفحة وإخفاء الأخرى
+        function showPage(pageId) {
+            // إخفاء جميع الصفحات
+            const pages = document.querySelectorAll('.content-page, #mainPage');
+            pages.forEach(page => {
+                page.classList.remove('visible');
+            });
+            
+            // إظهار الصفحة المطلوبة
+            document.getElementById(pageId).classList.add('visible');
+        }
+        
+        // تهيئة التطبيق عند التحميل
+        window.onload = function() {
+            loadData();
+            
+            // إظهار رسالة ترحيبية بعد تحميل التطبيق
+            setTimeout(() => {
+                showNotification('مرحباً بك في تطبيق مدرستي', 'يمكنك الآن متابعة كل ما هو جديد', 'welcome');
+            }, 1500);
+        };
+    </script>
+</body>
+</html>
